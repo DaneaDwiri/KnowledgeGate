@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KnowledgeGate Dashboard</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f0f4ff;
+            color: #222;
+        }
+
+        header {
+            background: #173b78;
+            color: white;
+            padding: 22px 8%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        header h2 {
+            margin: 0;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 40px auto;
+            padding: 20px;
+        }
+
+        .welcome {
+            text-align: center;
+            color: #173b78;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: white;
+            padding: 25px;
+            margin-bottom: 22px;
+            border-radius: 12px;
+            box-shadow: 0 3px 12px rgba(0,0,0,0.08);
+        }
+
+        h3 {
+            color: #173b78;
+            margin-top: 0;
+        }
+
+        input {
+            width: 100%;
+            padding: 13px;
+            margin: 10px 0;
+            border: 1px solid #ccc;
+            border-radius: 7px;
+        }
+
+        button {
+            background: #2463b5;
+            color: white;
+            border: none;
+            padding: 12px 22px;
+            border-radius: 7px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #173b78;
+        }
+
+        .logout {
+            background: #d9534f;
+        }
+
+        .document {
+            padding: 13px;
+            border-bottom: 1px solid #ddd;
+        }
+
+        .message {
+            margin-top: 12px;
+            color: #173b78;
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h2>KnowledgeGate</h2>
+    <button class="logout" onclick="logout()">Logout</button>
+</header>
+
+<div class="container">
+
+    <div class="welcome">
+        <h1>Welcome to Your Dashboard!</h1>
+        <p>Your Gateway to Knowledge</p>
+    </div>
+
+    <div class="card">
+        <h3>Search Documents</h3>
+
+        <input
+            type="text"
+            id="search-input"
+            placeholder="Enter document name..."
+        >
+
+        <button onclick="searchDocuments()">Search</button>
+        <button onclick="loadDocuments()">Show All</button>
+
+        <p id="search-message" class="message"></p>
+    </div>
+
+    <div class="card">
+        <h3>Upload Document</h3>
+
+        <input
+            type="file"
+            id="document-file"
+            accept=".pdf,.doc,.docx,.txt"
+        >
+
+        <button onclick="uploadDocument()">Upload</button>
+
+        <p id="upload-message" class="message"></p>
+    </div>
+
+    <div class="card">
+        <h3>My Documents</h3>
+
+        <div id="documents-list">
+            Loading documents...
+        </div>
+    </div>
+
+</div>
+
+<script>
+
+async function loadDocuments() {
+    const list = document.getElementById("documents-list");
+
+    try {
+        const response = await fetch("/documents");
+
+        if (!response.ok) {
+            throw new Error("Please login again.");
+        }
+
+        const documents = await response.json();
+
+        list.innerHTML = "";
+
+        if (documents.length === 0) {
+            list.textContent = "No documents uploaded yet.";
+            return;
+        }
+
+        documents.forEach(doc => {
+            const item = document.createElement("div");
+            item.className = "document";
+
+            const name = document.createElement("strong");
+            name.textContent = doc.filename;
+
+            const date = document.createElement("p");
+            date.textContent = "Uploaded: " + doc.uploaded_at;
+
+            item.appendChild(name);
+            item.appendChild(date);
+            list.appendChild(item);
+        });
+
+    } catch (error) {
+        list.textContent = error.message;
+    }
+}
+
+
+async function uploadDocument() {
+    const fileInput = document.getElementById("document-file");
+    const message = document.getElementById("upload-message");
+
+    if (!fileInput.files.length) {
+        message.textContent = "Please select a file.";
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append("file", fileInput.files[0]);
+
+    try {
+        const response = await fetch("/upload", {
+            method: "POST",
+            body: formData
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.detail || "Upload failed.");
+        }
+
+        message.textContent = "Upload successful!";
+        fileInput.value = "";
+
+        loadDocuments();
+
+    } catch (error) {
+        message.textContent = error.message;
+    }
+}
+
+
+async function searchDocuments() {
+    const query = document.getElementById("search-input").value.trim();
+    const list = document.getElementById("documents-list");
+    const message = document.getElementById("search-message");
+
+    if (!query) {
+        message.textContent = "Please enter a document name.";
+        return;
+    }
+
+    try {
+        const response = await fetch("/search?q=" + encodeURIComponent(query));
+
+        const documents = await response.json();
+
+        if (!response.ok) {
+            throw new Error(documents.detail || "Search failed.");
+        }
+
+        list.innerHTML = "";
+
+        if (documents.length === 0) {
+            list.textContent = "No matching documents found.";
+            message.textContent = "Search completed.";
+            return;
+        }
+
+        documents.forEach(doc => {
+            const item = document.createElement("div");
+            item.className = "document";
+
+            const name = document.createElement("strong");
+            name.textContent = doc.filename;
+
+            const date = document.createElement("p");
+            date.textContent = "Uploaded: " + doc.uploaded_at;
+
+            item.appendChild(name);
+            item.appendChild(date);
+            list.appendChild(item);
+        });
+
+        message.textContent = "Search completed successfully.";
+
+    } catch (error) {
+        message.textContent = error.message;
+    }
+}
+
+
+async function logout() {
+    try {
+        await fetch("/logout", {
+            method: "POST"
+        });
+
+        window.location.href = "/";
+
+    } catch (error) {
+        alert("Logout failed. Please try again.");
+    }
+}
+
+
+loadDocuments();
+
+</script>
+
+</body>
+</html>
